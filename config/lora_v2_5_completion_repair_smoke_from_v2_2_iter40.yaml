@@ -1,0 +1,48 @@
+# v2.5 targeted completion repair smoke from the evaluated v2.2 iter40 checkpoint.
+#
+# Purpose: test whether the 1147-row v2.5 candidate, which extends v2.4 with
+# one governed hard-prompt-adjacent Sankey/D3 completion repair row, can
+# continue training cleanly from the successful v2.2 workstation smoke
+# checkpoint without overwriting evaluated v2.2, v2.3, or v2.4 artifacts.
+# This is a bounded smoke, not a promotion run.
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx_v2_5_completion_repair_candidate_trainonly"
+adapter_path: "adapters_v2_5_completion_repair_smoke_from_v2_2_iter40"
+resume_adapter_file: "adapters_v2_2_workstation_smoke_from_0200/0000040_adapters.safetensors"
+
+fine_tune_type: lora
+num_layers: 32
+mask_prompt: true
+
+max_seq_length: 1152
+batch_size: 1
+grad_accumulation_steps: 4
+
+# Bounded smoke: two checkpoints at local iter 20 and 40.
+iters: 40
+learning_rate: 5.0e-6
+lr_schedule:
+  name: cosine_decay
+  arguments: [5.0e-6, 10, 2.0e-6]
+  warmup: 0
+  warmup_init: 1.0e-6
+
+steps_per_report: 10
+steps_per_eval: 999999
+val_batches: -1
+save_every: 20
+
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+
+# Launcher, only after a fresh clean system audit:
+#   PYTHONUNBUFFERED=1 MTL_SHADER_VALIDATION=0 MLX_METAL_DEBUG=0 \
+#     /opt/homebrew/Cellar/mlx-lm/0.31.3/libexec/bin/python \
+#     scripts/train_lora_fixedpad.py --train \
+#     --config config/lora_v2_5_completion_repair_smoke_from_v2_2_iter40.yaml

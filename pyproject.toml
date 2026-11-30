@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=75,<82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "d3-finance-reasoning-mlx"
+version = "0.1.0"
+description = "Apple Silicon MLX QLoRA training harness, dataset quality audits, and evaluation suite for finance and D3 data-visualization reasoning"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+validators = [
+  "openpyxl>=3.1",
+  "pypdf>=4.0",
+  "python-docx>=1.1",
+  "python-pptx>=1.0",
+]
+mlx = [
+  "mlx>=0.25",
+  "mlx-lm>=0.30",
+]
+dev = [
+  "openpyxl>=3.1",
+  "pypdf>=4.0",
+  "pytest>=8.0",
+  "python-docx>=1.1",
+  "python-pptx>=1.0",
+  "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,23 @@
+# mlx_lm LoRA config for distilling Opus-4.8 reasoning into the chosen base.
+# Edit `model` or pass --model on the CLI. Docs: mlx_lm.lora --help
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx"               # contains train.jsonl / valid.jsonl
+adapter_path: "adapters"
+
+iters: 600
+batch_size: 1                  # GatedDeltaNet training recurrence: peak scales with seq; b1 keeps headroom
+grad_accumulation_steps: 4     # effective batch ~4 for stable gradients without the memory of b4
+num_layers: 4                  # top layers to adapt (-1 = all). NON-LEVER for memory: all 64 layers are in the backward graph
+learning_rate: 1.0e-5
+max_seq_length: 1152           # probed: 1152=81.6GB (safe), 1280=93GB (over ~85GB budget), 1536=OOM. Cuts ~16% of target tokens
+steps_per_report: 20
+steps_per_eval: 100
+save_every: 25
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.0

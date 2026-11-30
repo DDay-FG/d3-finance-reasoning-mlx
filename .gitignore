@@ -1,0 +1,33 @@
+# Secrets
+.env
+.env.*
+!.env.schema
+
+# Python and test caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.DS_Store
+
+# Datasets, teacher outputs, ledgers, and runtime outputs (bring your own)
+data/
+datasets/
+external/
+logs/
+reports/
+cost_ledger*.jsonl
+
+# Model weights, adapters, and checkpoints
+adapters*/
+fused*/
+models/
+qwen*/
+*.safetensors
+*.gguf
+*.bin
+*.npz

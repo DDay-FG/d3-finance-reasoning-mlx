@@ -1,0 +1,51 @@
+# v2-clean LoRA config - fixed-padding launcher only (2026-06-01).
+# This is the approved relaunch path after the severe data-quality audit quarantined
+# chart-facts rows, placeholder answers, and rows whose final answers would be truncated.
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx_v2_clean_trainonly"
+adapter_path: "adapters_v2_clean"
+
+# Capacity policy:
+# - Use scripts/train_lora_fixedpad.py, not mlx_lm.lora directly.
+# - Dynamic MLX padding hit Metal's 499000 live-resource limit after Iter 20.
+# - Fixed max-length padding passed 60 real 32L iterations at seq1152, peak 83.678 GB.
+# - Full in-process validation remains unsafe at 32L; score checkpoints out of process.
+fine_tune_type: lora
+num_layers: 32
+mask_prompt: true
+
+max_seq_length: 1152
+batch_size: 1
+grad_accumulation_steps: 4
+
+# Clean split has 1080 rows. 2200 iters is 2.04 epochs and 550 optimizer updates,
+# preserving the original ~2-epoch intent while avoiding overtraining the smaller
+# high-confidence subset before repair-data is generated.
+iters: 2200
+learning_rate: 1.0e-5
+lr_schedule:
+  name: cosine_decay
+  arguments: [1.0e-5, 523, 1.5e-6]   # 550 updates - warmup25 - 2
+  warmup: 25
+  warmup_init: 1.0e-6
+
+steps_per_report: 20
+steps_per_eval: 999999
+val_batches: -1
+save_every: 100
+
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+
+# Checkpoint selection:
+#   scripts/eval_v2_checkpoints.py \
+#     --adapter-dir adapters_v2_clean \
+#     --eval-data data/mlx_v2_clean_valid_as_test \
+#     --output adapters_v2_clean/validation_losses.jsonl
+# Pick the lowest clean-validation loss; ties within 0.01 go to the earlier checkpoint.

@@ -1,0 +1,47 @@
+# v2.2 workstation-adjacent smoke retrain from current best v2 checkpoint.
+#
+# Purpose: test whether the 1142-row candidate, which adds governed workstation
+# canary repair rows, can train cleanly and improve artifact-honesty/validator
+# grounding defects without overwriting evaluated v2 artifacts.
+# This is a bounded smoke, not a long run.
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx_v2_2_workstation_candidate_trainonly"
+adapter_path: "adapters_v2_2_workstation_smoke_from_0200"
+resume_adapter_file: "adapters_v2_clean_continue_from_0100/0000200_adapters.safetensors"
+
+fine_tune_type: lora
+num_layers: 32
+mask_prompt: true
+
+max_seq_length: 1152
+batch_size: 1
+grad_accumulation_steps: 4
+
+# Bounded smoke: two checkpoints at local iter 20 and 40.
+iters: 40
+learning_rate: 7.0e-6
+lr_schedule:
+  name: cosine_decay
+  arguments: [7.0e-6, 10, 3.0e-6]
+  warmup: 0
+  warmup_init: 1.0e-6
+
+steps_per_report: 10
+steps_per_eval: 999999
+val_batches: -1
+save_every: 20
+
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+
+# Launcher:
+#   PYTHONUNBUFFERED=1 MTL_SHADER_VALIDATION=0 MLX_METAL_DEBUG=0 \
+#     /opt/homebrew/Cellar/mlx-lm/0.31.3/libexec/bin/python \
+#     scripts/train_lora_fixedpad.py --train \
+#     --config config/lora_v2_2_workstation_smoke_from_0200.yaml

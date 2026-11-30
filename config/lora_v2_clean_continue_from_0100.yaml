@@ -1,0 +1,50 @@
+# v2-clean continuation from the saved iter-100 checkpoint.
+#
+# Use only after the iter-100 checkpoint has been evaluated and the system
+# preflight is quiet enough for a long Metal run. MLX LoRA checkpoints contain
+# adapter weights only, not optimizer/scheduler state, so this config resumes
+# weights into a new directory and removes the already-completed warmup.
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx_v2_clean_trainonly"
+adapter_path: "adapters_v2_clean_continue_from_0100"
+resume_adapter_file: "adapters_v2_clean/0000100_adapters.safetensors"
+
+fine_tune_type: lora
+num_layers: 32
+mask_prompt: true
+
+max_seq_length: 1152
+batch_size: 1
+grad_accumulation_steps: 4
+
+# Original target: 2200 iters / 550 optimizer updates.
+# Saved checkpoint: iter 100 / 25 optimizer updates.
+# Continue for 2100 iters / 525 optimizer updates. Checkpoint filenames in
+# this adapter dir are continuation-local; e.g. 0000100 ~= global iter 200.
+iters: 2100
+learning_rate: 1.0e-5
+lr_schedule:
+  name: cosine_decay
+  arguments: [1.0e-5, 523, 1.5e-6]
+  warmup: 0
+  warmup_init: 1.0e-6
+
+steps_per_report: 20
+steps_per_eval: 999999
+val_batches: -1
+save_every: 100
+
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+
+# Launcher:
+#   PYTHONUNBUFFERED=1 MTL_SHADER_VALIDATION=0 MLX_METAL_DEBUG=0 \
+#     /opt/homebrew/Cellar/mlx-lm/0.31.3/libexec/bin/python \
+#     scripts/train_lora_fixedpad.py --train \
+#     --config config/lora_v2_clean_continue_from_0100.yaml

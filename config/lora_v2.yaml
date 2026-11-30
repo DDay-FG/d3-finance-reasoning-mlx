@@ -1,0 +1,57 @@
+# v2 LoRA config — hardened via Claude↔Codex adversarial debate (2026-06-01).
+# Goal: maximize reasoning/capability of the local distilled model, $0 local + ≤$50 API (eval only).
+# SETTLED values below are VERIFIED by 2-iter memory probes; LR/dropout/iters pending round-2.
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx_trainonly"       # train split only. Full in-process validation at 32L leaves enough live
+                                 # Metal buffers to trip the 499000 resource limit before the next backward.
+                                 # Evaluate checkpoints separately with data/mlx_valid_as_test.
+adapter_path: "adapters_v2"
+
+# --- capacity (VERIFIED free on memory: 4L=82.3, 32L=82.4, all-64L=83.2 GB @ seq1152) ---
+fine_tune_type: lora             # NOT dora (dequantizes 8-bit base -> memory risk; probe separately later)
+num_layers: 32                   # MAX that clears BOTH ceilings. -1/all-64 (119M) hit Metal's 499000 buffer-COUNT
+                                 # limit at the first backward (RuntimeError: Resource limit) despite only 84GB bytes.
+                                 # Probed 16/24/32 all survive 3 real iters; 32 = 58.4M params = 8× shipped 4-layer.
+                                 # Do NOT add a 'keys:' field — qwen3_5 module names differ; hand-keys collapse to ~broken.
+mask_prompt: true                # VERIFIED: train loss on assistant target only, not the prompt wrapper
+
+# --- sequence/batch (unchanged from the proven run; GDN backward OOMs at seq 1536) ---
+max_seq_length: 1152             # measured-safe 81.6 GB; all-layers+mask = 83.2 GB
+batch_size: 1
+grad_accumulation_steps: 4       # effective batch ~4; 1 optimizer update per 4 iters
+
+# --- HARDENED (Claude↔Codex round 2; 3000 iters = 1.88 epochs on 1592 rows = 750 optim updates) ---
+iters: 3000                      # 1.88 epochs; extend→5000 ONLY if last-5-evals still improving (see rule)
+learning_rate: 1.0e-5            # all-layer rank16 = high capacity; keep 1e-5 (NOT 1.5e-5). Use 8e-6 if going 5000.
+lr_schedule:
+  name: cosine_decay
+  arguments: [1.0e-5, 723, 1.5e-6]   # [peak, decay_steps, end]; decay_steps = 750 updates − warmup25 − 2 (MLX join quirk)
+  warmup: 25
+  warmup_init: 1.0e-6
+# 5000-iter alternative: lr 8e-6, arguments [8.0e-6, 1223, 1.0e-6]
+
+steps_per_report: 20
+steps_per_eval: 999999           # no in-process validation at 32L; use scripts/eval_v2_checkpoints.py
+val_batches: -1                  # full validation set when run out-of-process as test data
+save_every: 100                  # SELECT lowest-val checkpoint; do not assume iter-final is best
+
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16                       # rank 32 only if all-layer rank16 STILL underfits + memory headroom
+  scale: 20.0
+  dropout: 0.05                  # raised from 0.0: overfit guard for the 8× all-layer capacity
+
+# CHECKPOINT-SELECTION RULE (Codex, verified reasoning):
+#  • pick lowest clean-val loss; ties within 0.01 → earlier checkpoint
+#  • early-stop: after iter 1200, stop if no ≥0.01 improvement for 5 evals,
+#    or if val ≥ best+0.03 for 3 consecutive evals
+#  • because 32L cannot safely resume training after in-process full validation, run the 3000-iter
+#    training process uninterrupted and score checkpoints out-of-process.
+# PRE-REQ DONE (2026-06-01): tail-preserving trim applied to data/mlx; backup at
+#  data/mlx.pre_tailtrim_20260601_023303; manifest at data/mlx/tail_preserve_manifest.json.
+# DATA SPLIT: train on data/mlx_trainonly, copied from tail-trimmed data/mlx/train.jsonl
+#  (0 prompt overlap w/ v1.0.0/test). Do NOT switch to v1.0.0-full/train — it overlaps
+#  v1.0.0/test by 79 rows and would contaminate the selector.

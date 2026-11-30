@@ -1,0 +1,20 @@
+{
+  "generated_at": "2026-06-01T18:43:28-0600",
+  "task_count": 250,
+  "split": "eval_only",
+  "training_allowed": false,
+  "families": {
+    "credit_memo": 25,
+    "counterparty_risk": 25,
+    "portfolio_risk": 25,
+    "macro_rates": 25,
+    "sec_xbrl_parsing": 25,
+    "spreadsheet_generation": 25,
+    "powerpoint_generation": 25,
+    "word_pdf_memo": 25,
+    "d3_visual_essay": 25,
+    "coding_multilanguage": 25
+  },
+  "report": "reports/workstation-smoke-suite-2026-06-01.json",
+  "decision": "workstation smoke suite is ready for local baseline generation planning"
+}

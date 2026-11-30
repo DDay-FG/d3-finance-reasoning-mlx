@@ -1,0 +1,49 @@
+# v2-clean continuation from the evaluated continuation iter-200 checkpoint.
+#
+# This preserves the evaluated 0100-stage artifacts by writing the next leg to a
+# fresh adapter directory. Checkpoint filenames in this directory are local to
+# this leg; e.g. 0000100 ~= global continuation iter 300.
+
+model: "mlx-community/Qwen3.6-27B-8bit"
+train: true
+data: "data/mlx_v2_clean_trainonly"
+adapter_path: "adapters_v2_clean_continue_from_0200"
+resume_adapter_file: "adapters_v2_clean_continue_from_0100/0000200_adapters.safetensors"
+
+fine_tune_type: lora
+num_layers: 32
+mask_prompt: true
+
+max_seq_length: 1152
+batch_size: 1
+grad_accumulation_steps: 4
+
+# Original target: 2200 iters / 550 optimizer updates.
+# Saved original checkpoint: iter 100.
+# Saved continuation checkpoint: +200 iters.
+# Remaining target for this leg: 1900 iters / 475 optimizer updates.
+iters: 1900
+learning_rate: 1.0e-5
+lr_schedule:
+  name: cosine_decay
+  arguments: [1.0e-5, 523, 1.5e-6]
+  warmup: 0
+  warmup_init: 1.0e-6
+
+steps_per_report: 20
+steps_per_eval: 999999
+val_batches: -1
+save_every: 100
+
+grad_checkpoint: true
+
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+
+# Launcher:
+#   PYTHONUNBUFFERED=1 MTL_SHADER_VALIDATION=0 MLX_METAL_DEBUG=0 \
+#     /opt/homebrew/Cellar/mlx-lm/0.31.3/libexec/bin/python \
+#     scripts/train_lora_fixedpad.py --train \
+#     --config config/lora_v2_clean_continue_from_0200.yaml
